@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Folio — Book Reviews &amp; Recommendations</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>"/>
+</head>
+<body>
+
+<!-- ═══════════════════════════ HEADER ═══════════════════════════════════ -->
+<header>
+  <a href="/" class="logo">📚 Folio<span> reads</span></a>
+
+  <div class="search-wrap">
+    <form action="/search" method="GET" class="search-form" autocomplete="off">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text" name="q"
+        placeholder="Search title, author…"
+        value="{{ query | default('') }}"
+        id="searchInput"
+      />
+      <button type="button" class="search-clear" title="Clear">✕</button>
+      <button type="submit" class="search-btn">Search</button>
+    </form>
+
+    <!-- Live dropdown -->
+    <div class="search-dropdown" id="searchDropdown"></div>
+  </div>
+</header>
+
+<!-- ═════════════════════════ HERO ═══════════════════════════════════════ -->
+{% if not query and not selected_book %}
+<section class="hero">
+  <div class="hero-lines"><span></span><span></span><span></span></div>
+  <p class="hero-eyebrow">AI-Powered Discovery</p>
+  <h1>Find your next<br/><em>favourite book.</em></h1>
+  <p>Search millions of titles, pick one you love, and let our ML engine find your next great read — then leave your review.</p>
+</section>
+{% endif %}
+
+<!-- ═══════════════════════ MODEL NOT READY ══════════════════════════ -->
+{% if not model_ready %}
+<div style="padding:2rem; max-width:1400px; margin:0 auto;">
+  <div class="setup-card">
+    <h2>🚀 Setup Required</h2>
+    <p style="color:var(--muted); margin-bottom:1.5rem;">Train the ML model first:</p>
+
+    <div class="setup-step"><div class="step-num">1</div>
+      <div><strong>Download the dataset</strong>
+        <p>Books Recommendation Dataset (Kaggle — free account):</p>
+        <a class="dataset-link" href="https://www.kaggle.com/datasets/arashnic/book-recommendation-dataset" target="_blank">📦 Download on Kaggle</a>
+      </div>
+    </div>
+    <div class="setup-step"><div class="step-num">2</div>
+      <div><strong>Place CSVs in <code>model/</code></strong>
+        <p><code>Books.csv</code>, <code>Ratings.csv</code>, <code>Users.csv</code></p>
+      </div>
+    </div>
+    <div class="setup-step"><div class="step-num">3</div>
+      <div><strong>Install &amp; train</strong>
+        <p><code>pip install -r requirements.txt</code></p>
+        <p style="margin-top:.4rem"><code>python model/train_model.py</code></p>
+      </div>
+    </div>
+    <div class="setup-step"><div class="step-num">4</div>
+      <div><strong>Run</strong><p><code>python app.py</code> → <a href="http://localhost:5000" style="color:var(--rust)">localhost:5000</a></p></div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+
+<!-- ═══════════════════════ BOOK DETAIL ══════════════════════════════════ -->
+{% if selected_book %}
+<div class="book-detail-wrap">
+  <div class="selected-banner">
+
+    {% if selected_book.image %}
+      <div class="selected-cover"><img src="{{ selected_book.image }}" alt="{{ selected_book.title }}" loading="lazy"/></div>
+    {% else %}
+      <div class="selected-cover-ph">📖</div>
+    {% endif %}
+
+    <div class="selected-meta">
+      <div class="selected-label">Now viewing</div>
+      <div class="selected-title">{{ selected_book.title }}</div>
+      <div class="selected-author">by {{ selected_book.author }}</div>
+      {% if selected_book.year %}<div class="selected-isbn">{{ selected_book.year }}</div>{% endif %}
+      <div class="selected-isbn">ISBN: {{ selected_book.isbn }}</div>
+
+      <!-- Rating summary -->
+      <div class="rating-summary">
+        {% if stats and stats.count > 0 %}
+          <div class="big-score" id="avgScore">{{ stats.avg }}</div>
+          <div class="rating-details">
+            <div class="stars-row" id="summaryStars">
+              {% for i in range(1,6) %}
+                <span class="star{% if i > stats.avg|round %} off{% endif %}">★</span>
+              {% endfor %}
+            </div>
+            <div class="review-count" id="reviewCount">{{ stats.count }} review{{ 's' if stats.count != 1 }}</div>
+          </div>
+        {% else %}
+          <div style="color:rgba(250,246,239,.35); font-size:.85rem;">
+            ★ No reviews yet — be the first!
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ═══════════════════════ RECOMMENDATIONS ══════════════════════════════ -->
+{% if recommendations is defined and recommendations %}
+<div id="results">
+  <div class="section-header" style="max-width:1400px;">
+    <h2 class="section-title">Readers also enjoyed</h2>
+    <span class="section-sub">Collaborative filtering · {{ recommendations|length }} picks</span>
+  </div>
+  <div class="books-grid">
+    {% for book in recommendations %}
+    <a class="book-card fade-in" href="/book/{{ book.isbn }}">
+      <div class="book-cover">
+        {% if book.image %}
+          <img class="book-img" src="{{ book.image }}" alt="{{ book.title }}" loading="lazy"/>
+          <div class="book-cover-placeholder" style="display:none;">
+            <div class="icon">📖</div><div class="title-short">{{ book.title[:38] }}</div>
+          </div>
+        {% else %}
+          <div class="book-cover-placeholder">
+            <div class="icon">📖</div><div class="title-short">{{ book.title[:38] }}</div>
+          </div>
+        {% endif %}
+        <div class="score-badge">{{ "%.0f"|format(book.score * 100) }}%</div>
+      </div>
+      <div class="book-info">
+        <div class="book-title">{{ book.title }}</div>
+        <div class="book-author">{{ book.author }}</div>
+        {% if book.year %}<div class="book-year">{{ book.year }}</div>{% endif %}
+        {% if book.stats and book.stats.count > 0 %}
+        <div class="card-stars">
+          {% for i in range(1,6) %}<span class="s{% if i > book.stats.avg|round %} off{% endif %}">★</span>{% endfor %}
+          <span class="count">({{ book.stats.count }})</span>
+        </div>
+        {% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- ═══════════════════════ REVIEW SECTION ═══════════════════════════════ -->
+{% if selected_book %}
+<div class="reviews-section">
+  <div class="section-title">Reviews</div>
+  <div style="width:48px;height:3px;background:var(--gold);border-radius:2px;margin:.4rem 0 1.5rem;"></div>
+
+  <!-- Write a review -->
+  <div class="review-form-card">
+    <h3>✍️ Write a Review</h3>
+    <form id="reviewForm" data-isbn="{{ selected_book.isbn }}">
+
+      <div class="form-row">
+        <label for="reviewerName">Your Name</label>
+        <input type="text" id="reviewerName" placeholder="e.g. Jane D." maxlength="60"/>
+      </div>
+
+      <div class="form-row">
+        <label>Star Rating</label>
+        <div class="star-picker">
+          <span class="sp-star" data-val="1">☆</span>
+          <span class="sp-star" data-val="2">☆</span>
+          <span class="sp-star" data-val="3">☆</span>
+          <span class="sp-star" data-val="4">☆</span>
+          <span class="sp-star" data-val="5">☆</span>
+          <span class="star-picker-label">Select rating</span>
+        </div>
+        <input type="hidden" id="starValue" value="0"/>
+      </div>
+
+      <div class="form-row">
+        <label for="reviewComment">Your Review</label>
+        <textarea id="reviewComment" rows="4" placeholder="What did you think of this book?" maxlength="800"></textarea>
+      </div>
+
+      <button type="submit" class="submit-review-btn">Post Review</button>
+      <div class="review-success">✅ Your review was posted successfully!</div>
+    </form>
+  </div>
+
+  <!-- Existing Reviews -->
+  <div class="reviews-list" id="reviewsList">
+    {% if reviews %}
+      {% for r in reviews %}
+      <div class="review-card">
+        <div class="review-header">
+          <div>
+            <div class="reviewer-name">{{ r.name }}</div>
+            <div class="review-stars">
+              {% for i in range(1,6) %}<span class="star{% if i > r.stars %} off{% endif %}">★</span>{% endfor %}
+            </div>
+          </div>
+          <div class="review-date">{{ r.date }}</div>
+        </div>
+        {% if r.comment %}<div class="review-text">{{ r.comment }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="no-reviews">
+        <div class="icon">💬</div>
+        <p>No reviews yet. Be the first to share your thoughts!</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- ═══════════════════════ SEARCH RESULTS ════════════════════════════ -->
+{% if query is defined and query %}
+<div id="results">
+  <div class="section-header">
+    <h2 class="section-title">
+      {% if search_results %}{{ search_results|length }} results for "{{ query }}"
+      {% else %}No results for "{{ query }}"{% endif %}
+    </h2>
+    <a href="/" style="color:var(--muted);font-size:.85rem;text-decoration:none;">← Home</a>
+  </div>
+
+  {% if search_results %}
+  <div class="books-grid">
+    {% for book in search_results %}
+    <a class="book-card fade-in" href="/book/{{ book.isbn }}">
+      <div class="book-cover">
+        {% if book.image %}
+          <img class="book-img" src="{{ book.image }}" alt="{{ book.title }}" loading="lazy"/>
+          <div class="book-cover-placeholder" style="display:none;">
+            <div class="icon">📖</div><div class="title-short">{{ book.title[:38] }}</div>
+          </div>
+        {% else %}
+          <div class="book-cover-placeholder">
+            <div class="icon">📖</div><div class="title-short">{{ book.title[:38] }}</div>
+          </div>
+        {% endif %}
+      </div>
+      <div class="book-info">
+        <div class="book-title">{{ book.title }}</div>
+        <div class="book-author">{{ book.author }}</div>
+        {% if book.year %}<div class="book-year">{{ book.year }}</div>{% endif %}
+        {% if book.stats and book.stats.count > 0 %}
+        <div class="card-stars">
+          {% for i in range(1,6) %}<span class="s{% if i > book.stats.avg|round %} off{% endif %}">★</span>{% endfor %}
+          <span class="count">({{ book.stats.count }})</span>
+        </div>
+        {% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="big-icon">🔍</div>
+    <h3>Nothing found</h3>
+    <p>Try a different title or author name.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ═══════════════════════ POPULAR / HOME ════════════════════════════ -->
+{% elif popular is defined and popular %}
+<div id="results">
+  <div class="section-header">
+    <h2 class="section-title">Trending this season</h2>
+    <span class="section-sub">Most-rated books · click any to get recommendations</span>
+  </div>
+  <div class="books-grid">
+    {% for book in popular %}
+    <a class="book-card fade-in" href="/book/{{ book.isbn }}">
+      <div class="book-cover">
+        {% if book.image %}
+          <img class="book-img" src="{{ book.image }}" alt="{{ book.title }}" loading="lazy"/>
+          <div class="book-cover-placeholder" style="display:none;">
+            <div class="icon">📖</div><div class="title-short">{{ book.title[:38] }}</div>
+          </div>
+        {% else %}
+          <div class="book-cover-placeholder">
+            <div class="icon">📖</div><div class="title-short">{{ book.title[:38] }}</div>
+          </div>
+        {% endif %}
+      </div>
+      <div class="book-info">
+        <div class="book-title">{{ book.title }}</div>
+        <div class="book-author">{{ book.author }}</div>
+        {% if book.year %}<div class="book-year">{{ book.year }}</div>{% endif %}
+        {% if book.stats and book.stats.count > 0 %}
+        <div class="card-stars">
+          {% for i in range(1,6) %}<span class="s{% if i > book.stats.avg|round %} off{% endif %}">★</span>{% endfor %}
+          <span class="count">({{ book.stats.count }})</span>
+        </div>
+        {% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endif %}{# end model_ready #}
+
+<!-- ═══════════════════════════ FOOTER ══════════════════════════════════ -->
+<footer>
+  <p>Folio Reads · Flask + scikit-learn · Dataset from
+    <a href="https://www.kaggle.com/datasets/arashnic/book-recommendation-dataset" target="_blank">Kaggle</a>
+  </p>
+</footer>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
