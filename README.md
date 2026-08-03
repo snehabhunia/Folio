@@ -1,9 +1,10 @@
 # 📚 Folio — Book Reviews & Recommendations
 
-A full-stack web application for book discovery, AI-powered recommendations, and community reviews. Built with **Flask**, **scikit-learn**, and **vanilla JavaScript** — no database required.
+A full-stack web application for book discovery, AI-powered recommendations, and community reviews. Built with **Flask**, **Flask-SQLAlchemy**, **Flask-RESTful**, and **scikit-learn** — powered by SQLite.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.0-000000?style=flat&logo=flask&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat&logo=sqlite&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3-F7931E?style=flat&logo=scikit-learn&logoColor=white)
 
 ---
@@ -14,6 +15,8 @@ A full-stack web application for book discovery, AI-powered recommendations, and
 - 🔍 **Live Search** — Instant dropdown results as you type, with cover thumbnails and star ratings
 - ⭐ **Star Ratings & Reviews** — Interactive 5-star picker, user comments, live-updating averages
 - 📈 **Trending Books** — Home page shows the most-rated books from the dataset
+- 🗃️ **SQLite + SQLAlchemy ORM** — Persistent, transactional review storage with full CRUD
+- 🔗 **RESTful API** — Flask-RESTful resource classes with proper HTTP methods and `marshal` serialization
 - 🎨 **Literary UI** — Dark, warm-toned design with animated card grids
 
 ---
@@ -31,9 +34,10 @@ A full-stack web application for book discovery, AI-powered recommendations, and
 ```
 project/
 │
-├── app.py                   # Flask routes, review API, entry-point
+├── app.py                   # Flask app factory, page routes, RESTful API resources
+├── models.py                # SQLAlchemy ORM models (Review)
 ├── requirements.txt         # Python dependencies
-├── reviews.json             # Auto-created; stores all user reviews
+├── folio.db                 # Auto-created SQLite database
 │
 ├── model/
 │   ├── train_model.py       # Loads CSVs, trains KNN, saves model.pkl
@@ -110,6 +114,8 @@ python app.py
 
 Open [http://localhost:5000](http://localhost:5000) in your browser.
 
+> **Note:** The SQLite database `folio.db` is auto-created on first launch via `db.create_all()`. No manual database setup required.
+
 ---
 
 ## 🤖 How the ML Works
@@ -136,29 +142,104 @@ The recommendation engine uses **Collaborative Filtering** — the same techniqu
 
 ## 🌐 API Routes
 
+### Page Routes
+
 | Method | Route | Description |
 |--------|-------|-------------|
 | `GET` | `/` | Home — 20 trending books |
 | `GET` | `/search?q=<query>` | Full-page search results |
 | `GET` | `/book/<isbn>` | Book detail + recommendations + reviews |
-| `POST` | `/api/review` | Submit a review `{isbn, name, stars, comment}` |
-| `GET` | `/api/reviews/<isbn>` | Get all reviews for a book (JSON) |
+
+### RESTful Review API
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| `POST` | `/api/reviews` | Create a review `{isbn, name, stars, comment}` |
+| `GET` | `/api/reviews/<isbn>` | List all reviews for a book |
+| `GET` | `/api/reviews/<isbn>/<id>` | Get a single review by ID |
+| `PUT` | `/api/reviews/<isbn>/<id>` | Update a review |
+| `DELETE` | `/api/reviews/<isbn>/<id>` | Delete a review |
+| `GET` | `/api/reviews/<isbn>/stats` | Get rating stats (avg + count) |
+
+### ML API
+
+| Method | Route | Description |
+|--------|-------|-------------|
 | `GET` | `/api/search?q=<query>` | Live search results (JSON) |
 | `GET` | `/api/recommend/<isbn>` | Recommendations for a book (JSON) |
 | `GET` | `/api/popular` | Top 20 popular books (JSON) |
 
 ---
 
+## 🗃️ Database — SQLAlchemy ORM
+
+Reviews are stored in a **SQLite database** (`folio.db`) using **Flask-SQLAlchemy** ORM.
+
+### Review Model (`models.py`)
+
+```python
+class Review(db.Model):
+    __tablename__ = "reviews"
+
+    id         = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    isbn       = db.Column(db.String(20),  nullable=False, index=True)
+    name       = db.Column(db.String(60),  nullable=False, default="Anonymous")
+    stars      = db.Column(db.Integer,     nullable=False)
+    comment    = db.Column(db.String(800), nullable=True)
+    date       = db.Column(db.String(20),  nullable=False)
+    created_at = db.Column(db.DateTime,    nullable=False, default=datetime.utcnow)
+```
+
+### Why SQLite + SQLAlchemy?
+
+| Feature | Benefit |
+|---------|---------|
+| **ACID transactions** | No data corruption from concurrent writes |
+| **Indexed queries** | `isbn` column is indexed for fast lookups |
+| **ORM** | Pythonic model classes instead of raw SQL |
+| **Serialization** | `to_dict()` and `marshal()` for clean JSON responses |
+| **Full CRUD** | Create, Read, Update, Delete — not just Create + Read |
+| **Zero setup** | SQLite is built into Python — no server to install |
+
+---
+
 ## ⭐ Review System
 
-Reviews are stored in `reviews.json` at the project root — no database needed.
+### Submission Flow
 
-**Submission flow:**
 1. User fills in name, selects stars, writes comment → clicks *Post Review*
-2. JavaScript sends `POST /api/review` with JSON body (no page reload)
-3. Flask validates and appends the review to `reviews.json`
-4. New review card appears at the top of the list instantly
-5. Average rating and star display update in real time
+2. JavaScript sends `POST /api/reviews` with JSON body (no page reload)
+3. Flask-RESTful `ReviewListResource` validates input via `reqparse`
+4. SQLAlchemy creates a `Review` ORM object and commits to `folio.db`
+5. Response includes the new review + updated stats (avg + count)
+6. New review card appears at the top of the list instantly
+7. Average rating and star display update in real time
+
+### Example API Usage
+
+**Create a review:**
+```bash
+curl -X POST http://localhost:5000/api/reviews \
+  -H "Content-Type: application/json" \
+  -d '{"isbn": "0316769487", "name": "Jane", "stars": 5, "comment": "Loved it!"}'
+```
+
+**Get all reviews for a book:**
+```bash
+curl http://localhost:5000/api/reviews/0316769487
+```
+
+**Update a review:**
+```bash
+curl -X PUT http://localhost:5000/api/reviews/0316769487/1 \
+  -H "Content-Type: application/json" \
+  -d '{"stars": 4, "comment": "Updated my review"}'
+```
+
+**Delete a review:**
+```bash
+curl -X DELETE http://localhost:5000/api/reviews/0316769487/1
+```
 
 ---
 
@@ -176,12 +257,14 @@ The search bar has two modes:
 | Layer | Technology |
 |-------|------------|
 | Web framework | Flask 3.0 |
+| ORM | Flask-SQLAlchemy 3.1 |
+| Database | SQLite 3 (via Python built-in `sqlite3`) |
+| API layer | Flask-RESTful 0.3 (Resource classes, reqparse, marshal) |
 | Templating | Jinja2 (bundled with Flask) |
 | ML algorithm | scikit-learn — NearestNeighbors (cosine KNN) |
 | Data wrangling | pandas, numpy |
 | Sparse matrix | scipy.sparse.csr_matrix |
 | Model storage | pickle |
-| Review storage | JSON file (no database) |
 | Frontend | HTML5, CSS3, Vanilla JS (ES2020) |
 | Fonts | Playfair Display + DM Sans (Google Fonts) |
 
@@ -191,11 +274,12 @@ The search bar has two modes:
 
 ```
 flask==3.0.0
+flask-sqlalchemy==3.1.1
+flask-restful==0.3.10
 pandas==2.1.4
 numpy==1.26.2
 scikit-learn==1.3.2
 scipy==1.11.4
-pickle5==0.0.11
 ```
 
 ---
@@ -209,6 +293,7 @@ model/model.pkl
 model/Books.csv
 model/Ratings.csv
 model/Users.csv
+*.db
 reviews.json
 __pycache__/
 *.pyc
@@ -219,11 +304,13 @@ __pycache__/
 
 ## 🔮 Ideas for Extending
 
-- Replace `reviews.json` with **SQLite** via Flask-SQLAlchemy for better scalability
 - Add **user authentication** with Flask-Login so reviews are tied to accounts
 - Add **genre filters** by enriching data with the Google Books API
 - Switch to **Matrix Factorisation (SVD)** for better cold-start recommendations
-- Deploy to **Render / Railway / Fly.io** — the app is stateless except for `model.pkl` and `reviews.json`
+- Add **pagination** to the review API with `page` and `per_page` query params
+- Migrate to **PostgreSQL** for production deployment
+- Add **Swagger/OpenAPI** docs with `flask-restx` or `flasgger`
+- Deploy to **Render / Railway / Fly.io** — the app is stateless except for `model.pkl` and `folio.db`
 
 ---
 
