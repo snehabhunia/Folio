@@ -5,62 +5,74 @@ venv/
 ENV/
 
 # ── ML Model & Large Dataset Files ──────────────────────────────────────────
+
 model/model.pkl
 model/Books.csv
 model/Ratings.csv
 model/Users.csv
 
+# Ignore all dataset and model files
+model/*.csv
+model/*.pkl
+
 # ── Database ─────────────────────────────────────────────────────────────────
+
 *.db
+
+# ── Reviews Storage ──────────────────────────────────────────────────────────
+
 reviews.json
 
 # ── Python Cache ─────────────────────────────────────────────────────────────
+
 __pycache__/
 *.py[cod]
 *$py.class
 *.pyc
 *.pyo
 
-# ── Word / Office Docs (not needed in repo) ──────────────────────────────────
+# ── Word / Office Docs ───────────────────────────────────────────────────────
+
 *.docx
 *.doc
 *.xlsx
 *.pptx
 
-# ── Environment Variables ─────────────────────────────────────────────────────
+# ── Environment Variables ───────────────────────────────────────────────────
+
 .env
 .env.local
 .env.*.local
 
-# ── Flask / Python Runtime ────────────────────────────────────────────────────
+# ── Flask / Python Runtime ───────────────────────────────────────────────────
+
 instance/
 .webassets-cache
 flask_session/
 
-# ── OS Files ──────────────────────────────────────────────────────────────────
+# ── OS Files ─────────────────────────────────────────────────────────────────
+
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# ── IDE / Editor ──────────────────────────────────────────────────────────────
+# ── IDE / Editor ─────────────────────────────────────────────────────────────
+
 .vscode/settings.json
 .idea/
 *.suo
 *.user
 
-# ── Logs ──────────────────────────────────────────────────────────────────────
+# ── Logs ─────────────────────────────────────────────────────────────────────
+
 *.log
 logs/
 
-# ── Pytest / Coverage ─────────────────────────────────────────────────────────
+# ── Pytest / Coverage ────────────────────────────────────────────────────────
+
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Dataset files
-model/*.csv
-
-# ML model files
-model/*.pkl
-
+# Virtual environment
 myenv/
